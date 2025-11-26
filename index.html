@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulator Barista Kilat</title>
+    <!-- Memuat Tailwind CSS untuk styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Memuat Font Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Style kustom untuk game */
+        body {
+            font-family: 'Inter', sans-serif;
+            touch-action: manipulation; /* Mencegah zoom saat double-tap di mobile */
+        }
+        
+        /* Transisi untuk timer bar */
+        #timer-bar {
+            transition: width 0.2s linear;
+        }
+
+        /* Styling untuk tombol agar lebih menarik */
+        .game-button {
+            transition: all 0.15s ease-out;
+        }
+        .game-button:active {
+            transform: scale(0.95);
+            filter: brightness(0.9);
+        }
+
+        /* Modal/Message Box */
+        #message-overlay {
+            transition: opacity 0.2s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-stone-200 min-h-screen flex items-center justify-center p-4">
+
+    <!-- Kontainer Utama Game -->
+    <div class="w-full max-w-sm bg-stone-50 rounded-2xl shadow-2xl p-6 relative overflow-hidden">
+        
+        <!-- Header -->
+        <h1 class="text-3xl font-bold text-center text-yellow-900 mb-4">Kafe Kopi Kilat ☕</h1>
+        
+        <!-- Stats: Skor, Level & Streak -->
+        <div class="grid grid-cols-3 gap-2 bg-stone-100 rounded-lg p-3 mb-4 shadow-inner">
+            <div class="text-center">
+                <span class="text-sm font-semibold text-stone-500">SKOR</span>
+                <span id="score-display" class="block text-2xl font-bold text-yellow-900">0</span>
+            </div>
+            <div class="text-center">
+                <span class="text-sm font-semibold text-stone-500">LEVEL</span>
+                <span id="level-display" class="block text-2xl font-bold text-yellow-900">1</span>
+            </div>
+            <div class="text-center">
+                <span class="text-sm font-semibold text-stone-500">STREAK</span>
+                <span id="streak-display" class="block text-2xl font-bold text-yellow-900">0</span>
+            </div>
+        </div>
+
+        <!-- Area Game -->
+        <div id="game-area" class="space-y-4">
+            
+            <!-- Timer Bar -->
+            <div class="w-full bg-stone-300 rounded-full h-3 shadow-inner">
+                <div id="timer-bar" class="bg-green-500 h-3 rounded-full" style="width: 100%;"></div>
+            </div>
+
+            <!-- Avatar Pelanggan -->
+            <div id="customer-avatar" class="text-6xl text-center mb-2 h-16">
+                <!-- Avatar emoji akan muncul di sini -->
+            </div>
+
+            <!-- Pesanan Pelanggan -->
+            <div class="bg-yellow-100 border-l-4 border-yellow-500 p-4 rounded-lg shadow">
+                <p class="text-sm font-semibold text-yellow-800 mb-1">Pesanan Pelanggan:</p>
+                <div id="customer-order" class="text-xl font-bold text-yellow-950 min-h-[3rem] flex items-center justify-center flex-wrap gap-2">
+                    <!-- Pesanan akan muncul di sini -->
+                </div>
+            </div>
+
+            <!-- Area Persiapan (Cangkir Player) -->
+            <div class="bg-stone-100 p-4 rounded-lg shadow-inner min-h-[8rem]">
+                <p class="text-sm font-semibold text-stone-500 mb-2">Cangkir Anda:</p>
+                <div id="player-cup-display" class="text-2xl font-bold text-stone-800 flex items-center justify-center flex-wrap gap-3">
+                    <span id="empty-cup-text" class="text-stone-400 text-lg">-- Kosong --</span>
+                    <!-- Bahan yang ditambahkan player akan muncul di sini -->
+                </div>
+            </div>
+
+            <!-- Tombol Bahan -->
+            <div id="ingredient-buttons" class="grid grid-cols-3 gap-3">
+                <!-- Tombol bahan akan di-generate oleh JS -->
+            </div>
+
+            <!-- Tombol Aksi -->
+            <div class="flex gap-3">
+                <button id="serve-button" class="game-button w-2/3 bg-green-600 text-white p-3 rounded-lg font-bold text-lg shadow-md hover:bg-green-700">
+                    SAJIKAN
+                </button>
+                <button id="reset-cup-button" class="game-button w-1/3 bg-red-500 text-white p-3 rounded-lg font-bold text-lg shadow-md hover:bg-red-600">
+                    BUANG
+                </button>
+            </div>
+        </div>
+
+        <!-- Layar Mulai Game -->
+        <div id="start-screen" class="absolute inset-0 bg-stone-50/90 backdrop-blur-sm flex flex-col items-center justify-center p-8 text-center z-20">
+            <h2 class="text-2xl font-bold text-yellow-900 mb-4">Selamat Datang!</h2>
+            <p class="text-stone-600 mb-6">Buat pesanan kopi untuk pelanggan secepat mungkin sebelum waktu habis!</p>
+            <p class="text-red-600 font-semibold mb-6">TANTANGAN BARU: Urutan bahan sekarang penting dan pelanggan bisa memesan bahan ganda!</p>
+            <button id="start-game-button" class="game-button w-full bg-yellow-700 text-white p-4 rounded-lg font-bold text-xl shadow-lg hover:bg-yellow-800">
+                MULAI GAME
+            </button>
+        </div>
+
+        <!-- Pesan Overlay (untuk Berhasil/Salah/Naik Level) -->
+        <div id="message-overlay" class="absolute inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-8 z-30 hidden opacity-0">
+            <div id="message-box" class="bg-white rounded-xl shadow-2xl p-6 text-center w-full transform scale-90 transition-transform">
+                <h3 id="message-title" class="text-2xl font-bold mb-4">Berhasil!</h3>
+                <p id="message-text" class="text-stone-600 mb-6">Pesanan selesai!</p>
+                <button id="next-button" class="game-button w-full bg-yellow-700 text-white p-3 rounded-lg font-bold text-lg shadow-md hover:bg-yellow-800">
+                    Lanjut
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 1. DOM Elements ---
+        const scoreDisplay = document.getElementById('score-display');
+        const levelDisplay = document.getElementById('level-display');
+        const streakDisplay = document.getElementById('streak-display');
+        const timerBar = document.getElementById('timer-bar');
+        const customerAvatarDisplay = document.getElementById('customer-avatar');
+        const customerOrderDisplay = document.getElementById('customer-order');
+        const playerCupDisplay = document.getElementById('player-cup-display');
+        const emptyCupText = document.getElementById('empty-cup-text');
+        const ingredientButtonsContainer = document.getElementById('ingredient-buttons');
+        const serveButton = document.getElementById('serve-button');
+        const resetButton = document.getElementById('reset-cup-button');
+        const startScreen = document.getElementById('start-screen');
+        const startGameButton = document.getElementById('start-game-button');
+        const messageOverlay = document.getElementById('message-overlay');
+        const messageBox = document.getElementById('message-box');
+        const messageTitle = document.getElementById('message-title');
+        const messageText = document.getElementById('message-text');
+        const nextButton = document.getElementById('next-button');
+        const gameArea = document.getElementById('game-area');
+
+        // --- 2. Game State ---
+        let score = 0;
+        let level = 1;
+        let streak = 0;
+        let currentOrder = [];
+        let playerCup = [];
+        let customerTimer;
+        let timeLeft = 0;
+        let maxTime = 20; // Waktu awal (detik)
+        let gameInProgress = false;
+
+        // Database Pelanggan & Bahan
+        const customerAvatars = ['👩', '👨', '🧑‍🦳', '👱‍♀️', '🧔', '👵', '👲', '👮‍♀️', '👷', '👩‍🎤', '🧑‍🌾', '👩‍🍳'];
+        const allIngredients = {
+            'Kopi': '☕',
+            'Susu': '🥛',
+            'Gula': '🍬',
+            'Air': '💧',
+            'Es': '🧊'
+        };
+
+        const levelIngredients = [
+            ['Kopi', 'Air'],                  // Level 1
+            ['Kopi', 'Air', 'Susu'],          // Level 2
+            ['Kopi', 'Air', 'Susu', 'Gula'],  // Level 3
+            ['Kopi', 'Air', 'Susu', 'Gula', 'Es'] // Level 4+
+        ];
+
+        // --- 3. Game Functions ---
+
+        /** Memulai Game Baru */
+        function startGame() {
+            score = 0;
+            level = 1;
+            streak = 0;
+            gameInProgress = true;
+            updateStats();
+            startScreen.classList.add('hidden');
+            gameArea.classList.remove('hidden'); // Pastikan area game terlihat
+            nextCustomer();
+            updateIngredientButtons();
+        }
+
+        /** Menyiapkan Pelanggan Berikutnya */
+        function nextCustomer() {
+            resetCup();
+            currentOrder = generateOrder();
+            displayOrder();
+            
+            // Tampilkan avatar pelanggan baru
+            const randomAvatar = customerAvatars[Math.floor(Math.random() * customerAvatars.length)];
+            customerAvatarDisplay.innerText = randomAvatar;
+
+            // Atur waktu berdasarkan level, minimal 5 detik
+            maxTime = Math.max(8, 20 - level * 1.5); 
+            timeLeft = maxTime;
+            
+            startTimer();
+            gameInProgress = true;
+        }
+
+        /** Membuat Pesanan Baru Berdasarkan Level */
+        function generateOrder() {
+            const ingredientsForLevel = levelIngredients[Math.min(level - 1, levelIngredients.length - 1)];
+            // Ukuran pesanan bertambah 1 + (level * 0.8)
+            const orderSize = Math.floor(1 + level * 0.8) + 1; 
+            
+            // Memungkinkan bahan ganda (misal: Kopi, Gula, Gula)
+            let newOrder = [];
+            for (let i = 0; i < orderSize; i++) {
+                const randomIngredient = ingredientsForLevel[Math.floor(Math.random() * ingredientsForLevel.length)];
+                newOrder.push(randomIngredient);
+            }
+            return newOrder;
+        }
+
+        /** Memulai Timer Pelanggan */
+        function startTimer() {
+            clearInterval(customerTimer); // Hentikan timer sebelumnya
+            timerBar.style.width = '100%';
+            timerBar.classList.remove('bg-red-500');
+            timerBar.classList.add('bg-green-500');
+
+            customerTimer = setInterval(() => {
+                timeLeft -= 0.1;
+                let widthPercent = (timeLeft / maxTime) * 100;
+                timerBar.style.width = `${widthPercent}%`;
+
+                // Ubah warna timer bar saat kritis
+                if (widthPercent < 30) {
+                    timerBar.classList.remove('bg-green-500');
+                    timerBar.classList.add('bg-red-500');
+                }
+
+                // Waktu Habis
+                if (timeLeft <= 0) {
+                    clearInterval(customerTimer);
+                    gameInProgress = false;
+                    streak = 0; // Reset streak
+                    updateStats();
+                    showMessage('Waktu Habis!', 'Pelanggan pergi. Streak terputus.', 'Coba Lagi', false);
+                }
+            }, 100);
+        }
+
+        /** Menambahkan Bahan ke Cangkir Player */
+        function addIngredient(ingredient) {
+            if (!gameInProgress) return; // Jangan lakukan apa-apa jika game sedang tidak berjalan
+            
+            playerCup.push(ingredient);
+            updatePlayerCupDisplay();
+        }
+
+        /** Mengosongkan Cangkir Player */
+        function resetCup() {
+            playerCup = [];
+            updatePlayerCupDisplay();
+        }
+
+        /** Menyajikan Pesanan */
+        function serveOrder() {
+            if (!gameInProgress) return;
+
+            clearInterval(customerTimer);
+            gameInProgress = false;
+
+            // TANTANGAN BARU: Urutan sekarang penting!
+            // Kita tidak lagi men-sortir array.
+            const isCorrect = JSON.stringify(playerCup) === JSON.stringify(currentOrder);
+
+            if (isCorrect) {
+                streak++; // Tambah streak
+                let streakBonus = streak * 2; // Bonus skor untuk streak
+                score += 10 + (level * 2) + streakBonus; 
+                updateStats();
+                showMessage('Berhasil!', `Pesanan pas! (Streak ${streak}x)`, 'Lanjut', true);
+                
+                // Cek untuk naik level
+                if (score >= level * 50) {
+                    levelUp();
+                }
+            } else {
+                streak = 0; // Reset streak
+                updateStats();
+                showMessage('Pesanan Salah!', 'Streak terputus! Cek lagi urutan bahannya.', 'Coba Lagi', false);
+            }
+        }
+
+        /** Proses Naik Level */
+        function levelUp() {
+            level++;
+            updateStats();
+            updateIngredientButtons();
+            // Tampilkan pesan naik level (bisa ditambahkan di showMessage)
+            // Untuk simple, kita gabung di pesan "Berhasil" berikutnya
+            messageTitle.innerText = `Naik Level ${level}!`;
+            messageText.innerText = 'Pesanan semakin menantang!';
+        }
+
+        // --- 4. UI Update Functions ---
+
+        /** Update Tampilan Skor dan Level */
+        function updateStats() {
+            scoreDisplay.innerText = score;
+            levelDisplay.innerText = level;
+            streakDisplay.innerText = streak;
+        }
+
+        /** Update Tampilan Pesanan Pelanggan */
+        function displayOrder() {
+            customerOrderDisplay.innerHTML = ''; // Kosongkan
+            currentOrder.forEach(ingredient => {
+                const emoji = allIngredients[ingredient];
+                const el = document.createElement('span');
+                el.className = 'text-3xl';
+                el.title = ingredient; // Tooltip nama bahan
+                el.innerText = emoji;
+                customerOrderDisplay.appendChild(el);
+            });
+        }
+
+        /** Update Tampilan Cangkir Player */
+        function updatePlayerCupDisplay() {
+            playerCupDisplay.innerHTML = ''; // Kosongkan
+            if (playerCup.length === 0) {
+                playerCupDisplay.appendChild(emptyCupText);
+                emptyCupText.classList.remove('hidden');
+            } else {
+                emptyCupText.classList.add('hidden');
+                playerCup.forEach(ingredient => {
+                    const emoji = allIngredients[ingredient];
+                    const el = document.createElement('span');
+                    el.className = 'text-3xl';
+                    el.title = ingredient;
+                    el.innerText = emoji;
+                    playerCupDisplay.appendChild(el);
+                });
+            }
+        }
+
+        /** Update Tombol Bahan Sesuai Level */
+        function updateIngredientButtons() {
+            ingredientButtonsContainer.innerHTML = '';
+            const ingredientsForLevel = levelIngredients[Math.min(level - 1, levelIngredients.length - 1)];
+            
+            ingredientsForLevel.forEach(ingredient => {
+                const emoji = allIngredients[ingredient];
+                const button = document.createElement('button');
+                button.className = 'game-button bg-yellow-700 text-white p-3 rounded-lg font-bold text-lg shadow-md hover:bg-yellow-800 flex flex-col items-center';
+                button.dataset.ingredient = ingredient;
+                button.innerHTML = `<span class="text-3xl">${emoji}</span><span class="text-sm">${ingredient}</span>`;
+                
+                button.addEventListener('click', () => addIngredient(ingredient));
+                ingredientButtonsContainer.appendChild(button);
+            });
+        }
+
+        /** Menampilkan Pesan Pop-up */
+        function showMessage(title, text, buttonText, isSuccess) {
+            messageTitle.innerText = title;
+            messageText.innerText = text;
+            nextButton.innerText = buttonText;
+
+            // Ganti warna title berdasarkan sukses atau gagal
+            if (isSuccess) {
+                messageTitle.classList.remove('text-red-600');
+                messageTitle.classList.add('text-green-600');
+            } else {
+                messageTitle.classList.remove('text-green-600');
+                messageTitle.classList.add('text-red-600');
+            }
+
+            messageOverlay.classList.remove('hidden');
+            setTimeout(() => {
+                messageOverlay.classList.remove('opacity-0');
+                messageBox.classList.remove('scale-90');
+            }, 10); // Delay singkat untuk transisi
+        }
+
+        /** Menutup Pesan Pop-up */
+        function hideMessage() {
+            messageOverlay.classList.add('opacity-0');
+            messageBox.classList.add('scale-90');
+            setTimeout(() => {
+                messageOverlay.classList.add('hidden');
+                nextCustomer(); // Siapkan pelanggan berikutnya SETELAH pesan ditutup
+            }, 200); // Tunggu transisi selesai
+        }
+
+        // --- 5. Event Listeners ---
+        startGameButton.addEventListener('click', startGame);
+        serveButton.addEventListener('click', serveOrder);
+        resetButton.addEventListener('click', resetCup);
+        nextButton.addEventListener('click', hideMessage);
+
+    </script>
+
+</body>
+</html>
